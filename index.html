@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Victor App | Explore</title>
+    <style>
+        :root {
+            --neon-blue: #00d4ff;
+            --victor-gold: #ffd700;
+            --glass: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100%;
+            background: #050507; font-family: 'Segoe UI', sans-serif;
+            color: white; overflow: hidden;
+        }
+
+        /* Particles Background */
+        #particleCanvas {
+            position: fixed; top: 0; left: 0; z-index: 0;
+        }
+
+        /* Main UI Wrapper */
+        .app-container {
+            position: relative; z-index: 10;
+            height: 100vh; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+        }
+
+        /* Top Stats */
+        .stats-bar {
+            position: absolute; top: 20px; left: 20px;
+            background: var/(--glass); padding: 10px 25px;
+            border-radius: 15px; backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* The Victor Coin */
+        .coin-zone { text-align: center; }
+        .victor-coin {
+            width: 180px; height: 180px;
+            background: radial-gradient(circle, var(--victor-gold), #b8860b);
+            border-radius: 50%; cursor: pointer;
+            box-shadow: 0 0 40px rgba(255, 215, 0, 0.3);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 80px; font-weight: bold; color: rgba(0,0,0,0.5);
+            transition: transform 0.1s, box-shadow 0.3s;
+            user-select: none; border: 8px solid rgba(255,255,255,0.2);
+        }
+        .victor-coin:active { transform: scale(0.92); box-shadow: 0 0 60px var(--victor-gold); }
+
+        /* Navigation Bar */
+        .nav-bar {
+            position: absolute; bottom: 30px;
+            background: rgba(10, 10, 15, 0.8);
+            backdrop-filter: blur(20px);
+            display: flex; gap: 40px; padding: 15px 50px;
+            border-radius: 40px; border: 1px solid var(--neon-blue);
+        }
+        .nav-item { cursor: pointer; opacity: 0.7; transition: 0.3s; }
+        .nav-item:hover { opacity: 1; color: var(--neon-blue); text-shadow: 0 0 10px var(--neon-blue); }
+
+        /* 3D Map Overlay */
+        #mapView {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 100;
+            display: none; flex-wrap: wrap; justify-content: center; align-content: center; gap: 10px;
+        }
+        .map-sector {
+            width: 120px; height: 120px; background: #333; /* Greyed out */
+            border-radius: 10px; display: flex; align-items: center;
+            justify-content: center; cursor: pointer; position: relative;
+        }
+        .sector-unlocked { background: linear-gradient(45deg, #1a2a6c, #b21f1f, #fdbb2d) !important; }
+        .close-map { position: absolute; top: 20px; right: 20px; font-size: 24px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <canvas id="particleCanvas"></canvas>
+
+    <div class="stats-bar">
+        <span>BALANCE: </span><span id="vcBalance" style="color: var(--victor-gold); font-weight: bold;">0</span> VC
+    </div>
+
+    <div class="app-container" id="mainPage">
+        <div class="coin-zone">
+            <div class="victor-coin" onclick="mineCoin()">V</div>
+            <p style="margin-top: 20px; letter-spacing: 2px;">TAP TO EARN VICTOR COIN</p>
+        </div>
+    </div>
+
+    <div class="nav-bar">
+        <div class="nav-item">Achievements</div>
+        <div class="nav-item">Artifacts</div>
+        <div class="nav-item" onclick="toggleMap(true)" style="color: var(--neon-blue);">EXPLORE</div>
+    </div>
+
+    <div id="mapView">
+        <div class="close-map" onclick="toggleMap(false)">✕ Close</div>
+        <div id="grid"></div>
+    </div>
+
+    <script>
+        let vc = 0;
+        const exploreCost = 50;
+
+        // 1. Coin Logic
+        function mineCoin() {
+            vc++;
+            document.getElementById('vcBalance').innerText = vc;
+        }
+
+        // 2. Map & Exploration Logic
+        function toggleMap(show) {
+            const map = document.getElementById('mapView');
+            map.style.display = show ? 'flex' : 'none';
+            if(show && document.getElementById('grid').innerHTML === "") {
+                generateMap();
+            }
+        }
+
+        function generateMap() {
+            const grid = document.getElementById('grid');
+            for(let i=0; i<12; i++) {
+                let sector = document.createElement('div');
+                sector.className = 'map-sector';
+                sector.innerHTML = '🔒';
+                sector.onclick = () => unlockSector(sector);
+                grid.appendChild(sector);
+            }
+        }
+
+        function unlockSector(el) {
+            if(vc >= exploreCost && !el.classList.contains('sector-unlocked')) {
+                vc -= exploreCost;
+                document.getElementById('vcBalance').innerText = vc;
+                el.classList.add('sector-unlocked');
+                el.innerHTML = '💎';
+                checkArtifact();
+            } else if (!el.classList.contains('sector-unlocked')) {
+                alert("Need " + exploreCost + " VC to unlock!");
+            }
+        }
+
+        function checkArtifact() {
+            if(Math.random() < 0.1) { // 10% chance
+                alert("RARE FIND! You found an Ancient Victor Artifact!");
+            }
+        }
+
+        // 3. Floating Particles Effect
+        const canvas = document.getElementById('particleCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let particles = [];
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 2 + 0.5;
+                this.speedX = Math.random() * 1 - 0.5;
+                this.speedY = Math.random() * 1 - 0.5;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if(this.x > canvas.width) this.x = 0;
+                if(this.y > canvas.height) this.y = 0;
+            }
+            draw() {
+                ctx.fillStyle = 'rgba(0, 212, 255, 0.5)';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function init() {
+            for(let i=0; i<100; i++) particles.push(new Particle());
+        }
+
+        function animate() {
+            ctx.clearRect(0,0, canvas.width, canvas.height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+
+        init();
+        animate();
+    </script>
+</body>
+</html>
+
